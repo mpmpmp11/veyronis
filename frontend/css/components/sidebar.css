@@ -1,15 +1,272 @@
-#sidebar { background: #000; border-right: 1px solid var(--border); display: flex; flex-direction: column; height: 100%; overflow: hidden; }
-#sidebar .sidebar-header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
-#sidebar .sidebar-brand-btn { background: transparent; border: none; color: var(--text); font-size: 16px; font-weight: 800; letter-spacing: 0.1em; text-align: left; }
-#sidebar .sidebar-new-chat-pill { background: var(--bg-hover); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
-#sidebar .sidebar-profile { display: flex; align-items: center; gap: 12px; padding: 16px; cursor: pointer; border-bottom: 1px solid var(--border); }
-#sidebar .sidebar-avatar { width: 36px; height: 36px; background: #333; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; }
-#sidebar .sidebar-name { font-size: 14px; font-weight: 600; }
-#sidebar .sidebar-tier-label { font-size: 10px; color: var(--text-muted); font-weight: bold; }
-#sidebar .sidebar-scroll { flex: 1; overflow-y: auto; padding: 16px 8px; }
-#sidebar .sidebar-section { font-size: 11px; font-weight: 700; color: #666; text-transform: uppercase; margin: 16px 8px 8px; }
-#sidebar .sidebar-footer { padding: 16px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
-#sidebar .sidebar-quota-card { background: #111; border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
-#sidebar .sidebar-quota-title { font-size: 12px; font-weight: bold; }
-#sidebar .sidebar-quota-note { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
-#sidebar .sidebar-upgrade-btn { background: var(--text); color: var(--bg); border: none; padding: 10px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+/* =========================================
+   SIDEBAR (Clean, ChatGPT-style)
+   ========================================= */
+#sidebar {
+    background: #000000;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    width: 260px;
+    transition: transform 0.3s ease;
+}
+
+/* 1. Header */
+.sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px;
+}
+
+.sidebar-brand {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: var(--text);
+}
+
+.sidebar-collapse-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 6px;
+}
+.sidebar-collapse-btn:hover { background: var(--bg-hover); color: var(--text); }
+
+/* 2. Profile */
+.sidebar-profile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    cursor: pointer;
+    border-radius: 8px;
+    margin: 0 8px;
+    transition: background 0.2s;
+}
+.sidebar-profile:hover { background: var(--bg-hover); }
+
+.sidebar-avatar {
+    width: 32px;
+    height: 32px;
+    background: #333;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 14px;
+    color: white;
+}
+
+.sidebar-user { display: flex; flex-direction: column; }
+.sidebar-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.sidebar-tier-label { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+
+/* 3. Actions & Search */
+.sidebar-actions { padding: 16px 12px 8px; }
+
+.sidebar-new-chat {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.sidebar-new-chat:hover { background: var(--bg-hover); }
+
+.sidebar-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 12px 12px;
+    padding: 8px 12px;
+    background: #111;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-muted);
+}
+
+.sidebar-search input {
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 13px;
+    width: 100%;
+    outline: none;
+}
+.sidebar-search input::placeholder { color: var(--text-muted); }
+
+/* 4. Scrollable List */
+.sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 8px;
+}
+
+.sidebar-section {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin: 16px 8px 8px;
+    letter-spacing: 0.02em;
+}
+
+.conv-list { display: flex; flex-direction: column; gap: 2px; }
+
+.conv-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    color: #ccc;
+    font-size: 13px;
+    transition: background 0.2s;
+    min-width: 0; /* enables ellipsis */
+}
+
+.conv-item:hover, .conv-item.active { background: var(--bg-hover); color: var(--text); }
+
+.conv-title {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.conv-more-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    opacity: 0;
+    display: flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 4px;
+    transition: opacity 0.2s, background 0.2s;
+}
+.conv-item:hover .conv-more-btn { opacity: 1; }
+.conv-more-btn:hover { background: #333; color: white; }
+
+.sidebar-empty { font-size: 13px; color: var(--text-muted); padding: 16px; text-align: center; }
+
+/* 5. Footer */
+.sidebar-footer {
+    padding: 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sidebar-quota-card {
+    background: #111;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+.sidebar-quota-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.sidebar-quota-title { font-size: 12px; font-weight: 600; color: var(--text); }
+.sidebar-quota-note { font-size: 12px; color: var(--text-muted); }
+
+.sidebar-quota-bar {
+    height: 4px;
+    background: #333;
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.sidebar-quota-fill {
+    height: 100%;
+    background: var(--text);
+    border-radius: 2px;
+    transition: width 0.3s ease;
+}
+
+.sidebar-upgrade-btn {
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+.sidebar-upgrade-btn:hover { opacity: 0.9; }
+
+/* Mobile Overrides */
+@media (max-width: 768px) {
+    #sidebar { position: fixed; left: 60px; top: 0; bottom: 0; transform: translateX(-120%); z-index: 100; }
+    #sidebar.open { transform: translateX(0); }
+}
+/* =========================================
+   ARCHIVED SECTION & SIDEBAR TOGGLE
+   ========================================= */
+.sidebar-archived-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    margin: 16px 8px 8px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: background 0.2s, color 0.2s;
+}
+
+.sidebar-archived-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+}
+
+#archived-chevron {
+    font-size: 10px;
+    transition: transform 0.2s;
+}
+
+/* Top Bar Toggle Button Styling */
+.top-icon.toggle-sidebar-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    transition: background 0.2s, color 0.2s;
+}
+
+.top-icon.toggle-sidebar-btn:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+}

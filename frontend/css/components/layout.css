@@ -2,4 +2,26 @@
 #icon-rail { background: #000; border-right: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 12px 0; }
 .rail-btn { background: transparent; border: none; font-size: 20px; cursor: pointer; padding: 10px; border-radius: 8px; }
 .rail-btn:hover, .rail-btn.active { background: var(--bg-hover); }
-#main { display: flex; flex-direction: column; height: 100%; min-width: 0; background: var(--bg); }
+#main { 
+    display: flex; 
+    flex-direction: column; 
+    height: 100%; 
+    min-height: 0; /* CRITICAL: Allows child to scroll */
+    overflow: hidden; /* CRITICAL: Stops the whole page from scrolling */
+    min-width: 0; 
+    background: var(--bg); 
+}
+/* Desktop Sidebar Collapse */
+#app {
+    transition: grid-template-columns 0.3s ease;
+}
+
+#app.sidebar-closed {
+    grid-template-columns: var(--rail-width) 0 minmax(0, 1fr) !important;
+}
+
+#app.sidebar-closed #sidebar {
+    opacity: 0;
+    pointer-events: none;
+    border-right: none;
+}

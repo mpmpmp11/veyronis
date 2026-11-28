@@ -42,10 +42,12 @@ const state = {
     simulationCount: parseInt(localStorage.getItem('veyronis_sim_count') || '0'),
     simulationDate: localStorage.getItem('veyronis_sim_date') || '',
     adminUsers: [],
-    showAllChats: false, // <--- THIS WAS MISSING A COMMA ABOVE IT
-    highlightMessageId: null // <--- JUST IN CASE THIS WAS MISSING TOO
+    showAllChats: false,
+    highlightMessageId: null
 };
 
+// THIS MUST BE OUTSIDE THE OBJECT:
+let allLoadedConversations = []; 
 
 
 // ─── SPLASH SCREEN (mobile only) ───
@@ -215,38 +217,48 @@ document.addEventListener('keydown', (e) => {
 let confirmCallback = null;
 function showConfirm(title, message) {
     return new Promise((resolve) => {
-        document.getElementById('confirm-title').textContent = title || 'Confirm';
-        document.getElementById('confirm-message').textContent = message || 'Are you sure?';
-        confirmCallback = resolve;
-        openModal('modal-confirm');
+        const titleEl = document.getElementById('confirm-title');
+        const msgEl = document.getElementById('confirm-message');
+        if (titleEl && msgEl) {
+            titleEl.textContent = title || 'Confirm';
+            msgEl.textContent = message || 'Are you sure?';
+            confirmCallback = resolve;
+            openModal('modal-confirm');
+        } else {
+            // Fallback just in case HTML is missing
+            resolve(window.confirm(message));
+        }
     });
 }
 function resolveConfirm(result) {
     closeModal('modal-confirm');
     if (confirmCallback) { confirmCallback(result); confirmCallback = null; }
 }
-window.confirm = function(message) { return showConfirm('Confirm', message); };
 
 // ─── CUSTOM PROMPT ───
 let promptCallback = null;
 function showPrompt(title, message, defaultValue = '') {
     return new Promise((resolve) => {
-        document.getElementById('prompt-title').textContent = title || 'Enter value';
-        document.getElementById('prompt-message').textContent = message || '';
-        document.getElementById('prompt-input').value = defaultValue || '';
-        promptCallback = resolve;
-        openModal('modal-prompt');
-        setTimeout(() => document.getElementById('prompt-input').focus(), 100);
+        const titleEl = document.getElementById('prompt-title');
+        const msgEl = document.getElementById('prompt-message');
+        const inputEl = document.getElementById('prompt-input');
+        
+        if (titleEl && msgEl && inputEl) {
+            titleEl.textContent = title || 'Enter value';
+            msgEl.textContent = message || '';
+            inputEl.value = defaultValue || '';
+            promptCallback = resolve;
+            openModal('modal-prompt');
+            setTimeout(() => inputEl.focus(), 100);
+        } else {
+            resolve(window.prompt(message, defaultValue));
+        }
     });
 }
 function resolvePrompt(result) {
     closeModal('modal-prompt');
     if (promptCallback) { promptCallback(result); promptCallback = null; }
 }
-window.prompt = function(message, defaultValue) { return showPrompt('Enter value', message, defaultValue); };
-document.getElementById('prompt-input')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') resolvePrompt(document.getElementById('prompt-input').value.trim());
-});
 
 // ─── ERROR HANDLER ───
 function handleError(error, context = '') {
@@ -272,29 +284,28 @@ function handleError(error, context = '') {
 
 // ─── UPDATE USAGE ───
 function updateUsageDisplay() {
-    const sidebarQuota = document.getElementById('sidebar-quota-note');
-    const disclaimer = document.getElementById('input-disclaimer'); 
+    const quotaNote = document.getElementById('sidebar-quota-note');
+    const quotaFill = document.getElementById('sidebar-quota-fill');
     
+    if (!quotaNote || !quotaFill) return;
+
     if (state.user?.is_pro) {
-        if (sidebarQuota) sidebarQuota.textContent = 'PRO MODE ★ Unlimited';
-        if (disclaimer) disclaimer.innerHTML = 'PRO MODE ★';
+        quotaNote.textContent = 'PRO';
+        quotaFill.style.width = '100%';
+        quotaFill.style.background = '#fbbf24'; // Gold for Pro
         return;
     }
     
-    const remaining = state.user?.remaining;
+    const remaining = state.user?.remaining ?? 20;
+    const used = 20 - remaining;
     
-    if (remaining === undefined || remaining === null) {
-        if (sidebarQuota) sidebarQuota.textContent = 'Checking limits...';
-        if (disclaimer) disclaimer.textContent = 'Free tier';
+    quotaNote.textContent = `${used}/20`;
+    quotaFill.style.width = `${(used / 20) * 100}%`;
+    
+    if (remaining <= 5) {
+        quotaFill.style.background = '#ef4444'; // Red warning
     } else {
-        // Update the Sidebar Card
-        if (sidebarQuota) sidebarQuota.textContent = `${remaining} / 20 messages left`;
-        
-        // Update the Composer (if you add it back later)
-        if (disclaimer) {
-            const used = Math.max(0, 20 - remaining);
-            disclaimer.textContent = `Free: ${used}/20 today · VEYRONIS can make mistakes`;
-        }
+        quotaFill.style.background = 'var(--text)';
     }
 }
 
@@ -326,7 +337,12 @@ function escapeHtml(text) {
 
 function scrollBottom() {
     const sc = document.getElementById('chat-scroll');
-    if (sc) sc.scrollTop = sc.scrollHeight;
+    if (sc) {
+        // Use setTimeout to wait for the DOM to update before scrolling
+        setTimeout(() => {
+            sc.scrollTop = sc.scrollHeight;
+        }, 50);
+    }
 }
 
 // ─── AUTH FUNCTIONS ───
@@ -749,26 +765,16 @@ function retryConnection() {
 // ─── SIDEBAR ───
 function toggleSidebar() {
     const sidebar = document.getElementById('sidebar');
-    const backdrop = document.getElementById('sidebar-backdrop');
-    if (!sidebar) return;
+    const app = document.getElementById('app');
+    if (!sidebar || !app) return;
     
-    const isOpen = sidebar.classList.contains('open');
-    const isDesktop = window.innerWidth >= 768;
-
-    if (isOpen) {
-        sidebar.classList.remove('open');
-        if (!isDesktop) {
-            document.body.classList.remove('sidebar-open');
-            if (backdrop) backdrop.classList.remove('active');
-            document.body.style.overflow = '';
-        }
+    if (window.innerWidth >= 768) {
+        // Desktop: Collapse grid
+        app.classList.toggle('sidebar-closed');
     } else {
-        sidebar.classList.add('open');
-        if (!isDesktop) {
-            document.body.classList.add('sidebar-open');
-            if (backdrop) backdrop.classList.add('active');
-            document.body.style.overflow = 'hidden';
-        }
+        // Mobile: Slide over
+        sidebar.classList.toggle('open');
+        document.body.classList.toggle('sidebar-open');
     }
 }
 
@@ -789,44 +795,54 @@ function loadConversations() {
     fetch(`${state.apiUrl}/conversations?user_id=${encodeURIComponent(state.userId)}`, { headers })
         .then(r => { if (!r.ok) throw new Error('Failed to load conversations'); return r.json(); })
         .then(data => {
-            const allConvs = data.conversations || [];
-            const maxLimit = 10; 
-            const hasMore = allConvs.length > maxLimit;
-            const convs = (hasMore && !state.showAllChats) ? allConvs.slice(0, maxLimit) : allConvs;
-
-            const today = [], yesterday = [], week = [];
-            const now = new Date();
-            
-            convs.forEach(c => {
-                const d = new Date(c.updated_at);
-                const diffDays = (now - d) / (1000 * 60 * 60 * 24);
-                const html = makeConvItem(c);
-                if (diffDays < 1) today.push(html);
-                else if (diffDays < 2) yesterday.push(html);
-                else if (diffDays < 8) week.push(html);
-            });
-            
-            // SAFE UPDATES: Check if element exists before setting innerHTML
-            const elToday = document.getElementById('conv-list-today');
-            if (elToday) elToday.innerHTML = today.join('') || '<div class="conv-empty">No chats today</div>';
-            
-            const elYest = document.getElementById('conv-list-yesterday');
-            if (elYest) elYest.innerHTML = yesterday.join('') || '';
-            
-            const elWeek = document.getElementById('conv-list-week');
-            if (elWeek) elWeek.innerHTML = week.join('') || '';
-
-            if (!state.conversationId && !state.isNewChat) {
-                state.isNewChat = true;
-                showEmpty(true);
-            }
-            state.isNewChat = false;
+            allLoadedConversations = data.conversations || [];
+            renderSidebarChats();
         })
         .catch(err => {
-            console.error('[Sidebar] Error loading conversations:', err);
-            const elToday = document.getElementById('conv-list-today');
-            if (elToday) elToday.innerHTML = '<div class="conv-error">⚠️ Could not load chats</div>';
+            console.error('[Sidebar] Error:', err);
+            const el = document.getElementById('conv-list-today');
+            if (el) el.innerHTML = '<div class="conv-error">⚠️ Could not load chats</div>';
         });
+}
+
+function filterSidebarChats() {
+    renderSidebarChats();
+}
+
+function renderSidebarChats() {
+    const query = document.getElementById('sidebar-search-input')?.value.toLowerCase() || '';
+    const noResults = document.getElementById('sidebar-no-results');
+    
+    const today = [], yesterday = [], week = [];
+    const now = new Date();
+    
+    const filtered = allLoadedConversations.filter(c => 
+        (c.title || 'New Chat').toLowerCase().includes(query)
+    );
+    
+    if (filtered.length === 0 && query !== '') {
+        if (noResults) noResults.classList.remove('hidden');
+    } else {
+        if (noResults) noResults.classList.add('hidden');
+    }
+
+    filtered.forEach(c => {
+        const d = new Date(c.updated_at);
+        const diffDays = (now - d) / (1000 * 60 * 60 * 24);
+        const html = makeConvItem(c);
+        if (diffDays < 1) today.push(html);
+        else if (diffDays < 2) yesterday.push(html);
+        else if (diffDays < 8) week.push(html);
+    });
+    
+    const elToday = document.getElementById('conv-list-today');
+    if (elToday) elToday.innerHTML = today.join('') || (query === '' ? '<div class="conv-empty">No chats today</div>' : '');
+    
+    const elYest = document.getElementById('conv-list-yesterday');
+    if (elYest) elYest.innerHTML = yesterday.join('') || '';
+    
+    const elWeek = document.getElementById('conv-list-week');
+    if (elWeek) elWeek.innerHTML = week.join('') || '';
 }
 
 function makeConvItem(c) {
@@ -834,12 +850,8 @@ function makeConvItem(c) {
     const safeTitle = escapeHtml(c.title || 'New Chat');
     return `<div class="conv-item ${isActive}" data-id="${c.id}" data-title="${safeTitle}" onclick="switchConversation(${c.id})">
         <span class="conv-title">${safeTitle}</span>
-        <button class="conv-more-btn" onclick="event.stopPropagation(); showChatActionMenu(${c.id}, this, event)" title="More" aria-label="Chat options">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-                <circle cx="5" cy="12" r="2"/>
-                <circle cx="12" cy="12" r="2"/>
-                <circle cx="19" cy="12" r="2"/>
-            </svg>
+        <button class="conv-more-btn" onclick="event.stopPropagation(); showChatActionMenu(${c.id}, this, event)" title="More">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
         </button>
     </div>`;
 }
@@ -917,14 +929,10 @@ function loadArchivedConversations() {
 
 function makeArchivedConvItem(c) {
     const safeTitle = escapeHtml(c.title || 'New Chat');
-    return `<div class="conv-item archived" data-id="${c.id}" data-title="${safeTitle}" style="opacity: 0.7;">
+    return `<div class="conv-item archived" data-id="${c.id}" style="opacity: 0.7;">
         <span class="conv-title">${safeTitle}</span>
-        <button class="conv-more-btn" onclick="event.stopPropagation(); showChatActionMenu(${c.id}, this, event)" title="More" aria-label="Chat options">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-                <circle cx="5" cy="12" r="2"/>
-                <circle cx="12" cy="12" r="2"/>
-                <circle cx="19" cy="12" r="2"/>
-            </svg>
+        <button class="conv-more-btn" onclick="event.stopPropagation(); unarchiveConv(${c.id})" title="Restore">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><polyline points="23 20 23 14 17 14"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
         </button>
     </div>`;
 }
@@ -1485,9 +1493,19 @@ function addUserMsg(text, id) {
     showEmpty(false);
     const mid = id || 'um_' + Date.now();
     const div = document.createElement('div');
-    div.className = 'msg user';
+    div.className = 'msg user'; // Matches messages.css
     div.id = mid;
-    div.innerHTML = `<div class="msg-body"><div class="msg-bubble">${escapeHtml(text)}</div><div class="msg-actions"><button class="msg-action-btn" onclick="editMsg('${mid}')" title="Edit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button><button class="msg-action-btn" onclick="copyMsg('${mid}')" title="Copy"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="msg-action-btn" onclick="delMsg('${mid}')" title="Delete"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button><button class="msg-action-btn" onclick="shareMsg('${mid}')" title="Share"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button></div></div>`;
+    div.innerHTML = `
+        <div class="msg-bubble">${escapeHtml(text)}</div>
+        <div class="msg-actions">
+            <button class="msg-action-btn" onclick="editMsg('${mid}')" title="Edit">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+            <button class="msg-action-btn" onclick="copyMsg('${mid}')" title="Copy">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+        </div>
+    `;
     const msgs = document.getElementById('messages');
     if (msgs) msgs.appendChild(div);
     scrollBottom();
@@ -1529,35 +1547,53 @@ function addAiShell() {
     const div = document.createElement('div');
     div.className = 'msg ai';
     div.id = id;
-    div.innerHTML = `<div class="msg-body">
+    
+    const modelName = state.aiModel === 'groq' ? 'Qwen' : 
+                      state.aiModel === 'deepseek' ? 'DeepSeek' : 
+                      state.aiModel === 'gpt-4o' ? 'GPT-4o' : 'Gemini';
+
+    div.innerHTML = `
+        <div class="msg-model-tag">${modelName}</div>
         <div class="thinking-dots-row" id="thinking-${id}">
             <span></span><span></span><span></span>
         </div>
         <div class="msg-text" id="text-${id}"></div>
-        <div class="msg-actions bot-actions">
-            <button class="msg-action-btn speak-btn" id="speak-${id}" onclick="toggleSpeak('${id}')" title="Read aloud">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-            </button>
-            <button class="msg-action-btn" onclick="regenerateMsg('${id}')" title="Regenerate">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><polyline points="23 20 23 14 17 14"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
-            </button>
-            <button class="msg-action-btn" onclick="copyAiMsg('${id}')" title="Copy">
+        <div class="msg-actions">
+            <!-- 1. Copy -->
+            <button class="msg-action-btn" onclick="copyAiMsg('${id}', this)" title="Copy">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             </button>
-            <button class="msg-action-btn" onclick="shareAiMsg('${id}')" title="Share">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-            </button>
+            <!-- 2. Thumbs Up -->
             <button class="msg-action-btn thumb-up" id="up-${id}" onclick="thumbUp('${id}')" title="Helpful">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
             </button>
+            <!-- 3. Thumbs Down -->
             <button class="msg-action-btn thumb-down" id="down-${id}" onclick="thumbDown('${id}')" title="Not helpful">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/></svg>
             </button>
-            <button class="msg-action-btn" onclick="reportAiMsg('${id}')" title="Report">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <!-- 4. Regenerate -->
+            <button class="msg-action-btn" onclick="regenerateMsg('${id}')" title="Regenerate">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><polyline points="23 20 23 14 17 14"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
             </button>
+            <!-- 5. More (...) Overflow -->
+            <div class="msg-more-wrapper">
+                <button class="msg-action-btn" onclick="toggleMsgMore(event, '${id}')" title="More">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+                </button>
+                <div class="msg-more-menu hidden" id="more-${id}">
+                    <button class="msg-action-btn" onclick="toggleSpeak('${id}')" title="Read aloud">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                    </button>
+                    <button class="msg-action-btn" onclick="shareAiMsg('${id}')" title="Share">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                    </button>
+                    <button class="msg-action-btn" onclick="reportAiMsg('${id}')" title="Report">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    </button>
+                </div>
+            </div>
         </div>
-    </div>`;
+    `;
     const msgs = document.getElementById('messages');
     if (msgs) msgs.appendChild(div);
     scrollBottom();
@@ -1893,6 +1929,7 @@ async function sendMessage() {
                         if (isImageGenerating) stopImageExperience();
 
                         state.isTyping = false;
+                        updateSendButton();
                         if (sendBtn) sendBtn.disabled = false;
                         if (thinkingEl) thinkingEl.style.display = 'none';
                         if (textEl) { renderMarkdown(textEl, fullResponse); renderCitations(aiId, state.citations[aiId]); }
@@ -1934,6 +1971,7 @@ async function sendMessage() {
         if (isImageGenerating) stopImageExperience();
 
         state.isTyping = false;
+        updateSendButton();
         state.abortController = null;
         if (sendBtn) sendBtn.disabled = false;
         
@@ -1972,52 +2010,44 @@ function stopGeneration() {
 
 function updateSendButton() {
     const sendBtn = document.getElementById('send-btn');
-    const micBtn = document.getElementById('mic-btn');
+    const sendIcon = document.getElementById('send-icon');
     const input = document.getElementById('msg-input');
-    if (!sendBtn || !input || !micBtn) return;
+    
+    // Safety check: if elements don't exist, don't crash
+    if (!sendBtn || !input) return;
 
     const hasText = !!input.value.trim();
-    const hasImage = !!state.pendingImageBase64;
-    const hasDoc = !!state.pendingDocContent;
-    const inActiveChat = state.conversationId !== null;
 
-    // SVG Icons
-    const svgStop = `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="2" ry="2"/></svg>`;
-    const svgCall = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
-    const svgSend = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>`;
-
-    // STOP mode
-    if (state.isTyping && state.abortController) {
-        sendBtn.innerHTML = svgStop;
-        sendBtn.onclick = stopGeneration;
+    if (state.isTyping) {
+        // ==========================================
+        // STOP GENERATION STATE
+        // ==========================================
         sendBtn.disabled = false;
-        sendBtn.classList.add('stop-mode');
-        micBtn.classList.add('hidden-mic');
-        return;
-    }
-
-    // CALL mode
-    if (!inActiveChat && !hasText && !hasImage && !hasDoc) {
-        sendBtn.innerHTML = svgCall;
-        sendBtn.onclick = () => voiceMode.open();
-        sendBtn.disabled = false;
-        sendBtn.classList.remove('stop-mode');
-        sendBtn.classList.add('call-mode');
-        micBtn.classList.remove('hidden-mic');
-        return;
-    }
-
-    // SEND mode
-    sendBtn.innerHTML = svgSend;
-    sendBtn.onclick = sendMessage;
-    sendBtn.disabled = !hasText && !hasImage && !hasDoc;
-    sendBtn.classList.remove('stop-mode');
-    sendBtn.classList.remove('call-mode');
-    
-    if (hasText || hasImage || hasDoc) {
-        micBtn.classList.add('hidden-mic');
+        sendBtn.classList.add('is-stop');
+        
+        // Change the function the button calls to "stopGeneration"
+        sendBtn.onclick = (e) => { e.preventDefault(); stopGeneration(); };
+        
+        // Change icon to the red square
+        if (sendIcon) {
+            sendIcon.innerHTML = `<rect x="6" y="6" width="12" height="12" rx="2" ry="2" fill="currentColor" stroke="none"/>`;
+        }
     } else {
-        micBtn.classList.remove('hidden-mic');
+        // ==========================================
+        // SEND MESSAGE STATE
+        // ==========================================
+        sendBtn.classList.remove('is-stop');
+        
+        // Change the function the button calls back to "sendMessage"
+        sendBtn.onclick = (e) => { e.preventDefault(); sendMessage(); };
+        
+        // Disable button if input is empty
+        sendBtn.disabled = !hasText; 
+        
+        // Change icon back to the Up Arrow
+        if (sendIcon) {
+            sendIcon.innerHTML = `<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>`;
+        }
     }
 }
 
@@ -4518,4 +4548,191 @@ function switchRailMode(mode) {
     if (sidebar && window.innerWidth < 768) {
         sidebar.classList.add('open');
     }
+}
+
+// Toggle the (...) overflow menu
+function toggleMsgMore(event, id) {
+    event.stopPropagation();
+    const menu = document.getElementById(`more-${id}`);
+    if (!menu) return;
+    
+    // Close all other open menus first
+    document.querySelectorAll('.msg-more-menu').forEach(m => {
+        if (m.id !== `more-${id}`) m.classList.add('hidden');
+    });
+    
+    menu.classList.toggle('hidden');
+}
+
+// Close overflow menus when clicking outside
+document.addEventListener('click', () => {
+    document.querySelectorAll('.msg-more-menu').forEach(m => m.classList.add('hidden'));
+});
+
+// Updated Copy function with Checkmark feedback
+function copyAiMsg(id, btn) {
+    const el = document.getElementById('text-' + id);
+    if (!el) return;
+    navigator.clipboard.writeText(el.textContent || el.innerText).then(() => {
+        // Save original SVG
+        const originalHTML = btn.innerHTML;
+        // Change to checkmark
+        btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+        
+        // Revert after 2 seconds
+        setTimeout(() => {
+            btn.innerHTML = originalHTML;
+        }, 2000);
+    });
+}
+function openSettingsPanel() {
+    document.getElementById('settings-panel').classList.remove('hidden');
+    // Update the settings profile UI with current user
+    if (state.user) {
+        document.getElementById('settings-name').textContent = state.user.full_name || state.user.name || 'User';
+        document.getElementById('settings-email').textContent = state.user.email;
+        document.getElementById('settings-avatar').textContent = (state.user.full_name || state.user.email || 'U').charAt(0).toUpperCase();
+        if (state.user.remaining !== undefined) {
+            document.getElementById('settings-quota-value').textContent = `${state.user.remaining}/20`;
+        }
+    }
+}
+
+function closeSettingsPanel() {
+    document.getElementById('settings-panel').classList.add('hidden');
+}
+
+let activeMenuChatId = null;
+
+function showChatActionMenu(id, btn, event) {
+    event.stopPropagation();
+    activeMenuChatId = id;
+    
+    const menu = document.getElementById('chat-action-menu');
+    if (!menu) return;
+    
+    // Position the menu perfectly under the button
+    const rect = btn.getBoundingClientRect();
+    menu.style.top = `${rect.bottom + 4}px`;
+    menu.style.left = `${rect.left - 130}px`; 
+    
+    menu.classList.remove('hidden');
+    
+    setTimeout(() => {
+        document.addEventListener('click', closeChatActionMenu, { once: true });
+    }, 10);
+}
+
+function closeChatActionMenu() {
+    const menu = document.getElementById('chat-action-menu');
+    if (menu) menu.classList.add('hidden');
+    activeMenuChatId = null;
+}
+
+// 2. Actions
+async function chatActionRename(event) {
+    event.stopPropagation();
+    const id = activeMenuChatId; // 1. Grab ID first
+    closeChatActionMenu();       // 2. Then close menu
+    if (!id) return;
+
+    const conv = document.querySelector(`.conv-item[data-id="${id}"] .conv-title`);
+    const currentTitle = conv ? conv.textContent : 'New Chat';
+    
+    // 3. Show prompt
+    const newTitle = await showPrompt('Rename Chat', 'Enter a new name:', currentTitle);
+    if (!newTitle || newTitle === currentTitle) return;
+    
+    try {
+        const res = await authenticatedFetch(`/conversations/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ title: newTitle })
+        });
+        if (res.ok) {
+            toast('Chat renamed', 'success');
+            loadConversations();
+        }
+    } catch (err) { handleError(err, 'Rename'); }
+}
+
+async function chatActionArchive(event) {
+    event.stopPropagation();
+    const id = activeMenuChatId; // Grab ID first
+    closeChatActionMenu();
+    if (!id) return;
+
+    // Show confirm
+    const confirmed = await showConfirm('Archive Chat', 'Move this chat to the archive?');
+    if (!confirmed) return;
+    
+    try {
+        const res = await authenticatedFetch(`/conversations/${id}/archive`, { method: 'PATCH' });
+        if (res.ok) {
+            toast('Chat archived', 'success');
+            if (state.conversationId === id) {
+                state.conversationId = null;
+                document.getElementById('messages').innerHTML = '';
+                showEmpty(true);
+            }
+            loadConversations();
+        }
+    } catch (err) { handleError(err, 'Archive'); }
+}
+
+async function chatActionDelete(event) {
+    event.stopPropagation();
+    const id = activeMenuChatId; // Grab ID first
+    closeChatActionMenu();
+    if (!id) return;
+
+    // Show confirm
+    const confirmed = await showConfirm('Delete Chat', 'Are you sure you want to permanently delete this chat?');
+    if (!confirmed) return;
+    
+    try {
+        const res = await authenticatedFetch(`/conversations/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+            toast('Chat deleted', 'success');
+            if (state.conversationId === id) {
+                state.conversationId = null;
+                document.getElementById('messages').innerHTML = '';
+                showEmpty(true);
+            }
+            loadConversations();
+        }
+    } catch (err) { handleError(err, 'Delete'); }
+}
+// ==========================================
+// COMPOSER LOGIC (Auto-resize & Keyboard)
+// ==========================================
+document.addEventListener('DOMContentLoaded', () => {
+    const input = document.getElementById('msg-input');
+    const sendBtn = document.getElementById('send-btn');
+    
+    if (input) {
+        // Auto-resize
+        input.addEventListener('input', () => {
+            input.style.height = 'auto';
+            input.style.height = Math.min(input.scrollHeight, 200) + 'px';
+            updateSendButton();
+        });
+
+        // Enter to send, Shift+Enter for new line
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                e.preventDefault();
+                if (!sendBtn.disabled) {
+                    sendMessage();
+                }
+            }
+        });
+    }
+});
+function changeModel(val) {
+    state.aiModel = val;
+    const modelName = val === 'groq' ? 'Qwen' : 
+                      val === 'deepseek' ? 'DeepSeek' : 
+                      val === 'gpt-4o' ? 'GPT-4o' : 'Gemini';
+    const pillName = document.getElementById('composer-model-name');
+    if (pillName) pillName.textContent = modelName;
 }

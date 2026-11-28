@@ -1,14 +1,185 @@
-#chat-scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
-#messages { width: 100%; max-width: var(--max-chat-width); margin: 0 auto; padding: 24px 20px 100px; display: flex; flex-direction: column; gap: 24px; }
-.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #666; }
-.empty-brand { font-size: 40px; font-weight: 800; letter-spacing: 0.2em; color: #333; }
-.msg { display: flex; width: 100%; }
-.msg.user { justify-content: flex-end; }
-.msg.ai { flex-direction: column; }
-.msg-bubble { background: #1f1f1f; border: 1px solid var(--border); color: white; padding: 12px 16px; border-radius: 12px; max-width: 80%; line-height: 1.5; }
-.msg-text { color: #ddd; line-height: 1.6; font-size: 15px; }
-.msg-actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; opacity: 0; transition: opacity 0.2s ease; }
-.msg:hover .msg-actions, .msg:focus-within .msg-actions { opacity: 1; }
-.msg-action-btn { background: transparent; border: 1px solid transparent; color: #888; cursor: pointer; padding: 6px; border-radius: 6px; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease; }
-.msg-action-btn:hover { background: var(--bg-hover); color: white; border-color: var(--border); }
-.msg-action-btn svg { width: 16px; height: 16px; }
+/* =========================================
+   CHAT SCROLL & MESSAGES CONTAINER
+   ========================================= */
+#chat-scroll { 
+    flex: 1; 
+    min-height: 0; /* CRITICAL: Forces it to respect the parent height */
+    overflow-y: auto; 
+    display: flex; 
+    flex-direction: column; 
+    padding-bottom: 20px;
+}
+
+#messages { 
+    width: 100%; 
+    max-width: var(--max-chat-width); 
+    margin: 0 auto; 
+    padding: 24px 20px 100px; 
+    display: flex; 
+    flex-direction: column; 
+    gap: 24px; 
+}
+
+.empty-state { 
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    justify-content: center; 
+    height: 100%; 
+    color: #666; 
+}
+
+.empty-brand { 
+    font-size: 40px; 
+    font-weight: 800; 
+    letter-spacing: 0.2em; 
+    color: #333; 
+}
+
+/* =========================================
+   MESSAGE LAYOUT (The Fix)
+   ========================================= */
+.msg { 
+    display: flex; 
+    flex-direction: column; /* Stack bubble and actions vertically */
+    width: 100%; 
+}
+
+/* User aligns right */
+.msg.user { 
+    align-items: flex-end; 
+}
+
+/* AI aligns left */
+.msg.ai { 
+    align-items: flex-start; 
+}
+
+/* The Bubble */
+.msg-bubble { 
+    background: #1f1f1f; 
+    border: 1px solid var(--border); 
+    color: white; 
+    padding: 12px 16px; 
+    border-radius: 12px; 
+    max-width: 80%; 
+    line-height: 1.5; 
+}
+
+/* The AI Text */
+.msg-text { 
+    color: #ddd; 
+    line-height: 1.6; 
+    font-size: 15px; 
+    max-width: 100%;
+}
+
+/* Model Tag */
+.msg-model-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+}
+
+/* =========================================
+   ACTION BUTTONS (No Layout Shift)
+   ========================================= */
+.msg-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    
+    /* CRITICAL FIX: Force height so it doesn't push layout */
+    height: 30px; 
+}
+
+.msg:hover .msg-actions,
+.msg:focus-within .msg-actions {
+    opacity: 1;
+}
+
+.msg-action-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: #888;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    height: 28px;
+    width: 28px;
+}
+
+.msg-action-btn:hover {
+    background: var(--bg-hover);
+    color: white;
+    border-color: var(--border);
+}
+
+.msg-action-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+/* =========================================
+   THINKING DOTS
+   ========================================= */
+.thinking-dots-row {
+    display: flex;
+    gap: 4px;
+    padding: 8px 0;
+}
+.thinking-dots-row span {
+    width: 6px;
+    height: 6px;
+    background: #888;
+    border-radius: 50%;
+    animation: pulse 1.5s infinite ease-in-out;
+}
+.thinking-dots-row span:nth-child(2) { animation-delay: 0.2s; }
+.thinking-dots-row span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes pulse {
+    0%, 100% { opacity: 0.3; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1); }
+}
+
+/* Mobile: Always show actions */
+@media (hover: none) {
+    .msg-actions { opacity: 1; }
+}
+/* =========================================
+   OVERFLOW MENU (...)
+   ========================================= */
+.msg-more-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.msg-more-menu {
+    position: absolute;
+    bottom: calc(100% + 8px); /* Opens upward */
+    right: 0;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px;
+    display: flex;
+    gap: 4px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    z-index: 100;
+}
+
+.msg-more-menu.hidden {
+    display: none !important;
+}

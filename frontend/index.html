@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="/static/css/components/messages.css">
     <link rel="stylesheet" href="/static/css/components/composer.css">
     <link rel="stylesheet" href="/static/css/components/modals.css">
+    <link rel="stylesheet" href="/static/css/components/settings.css">
     
     <!-- Auth -->
     <link rel="stylesheet" href="/static/auth.css?v=1.0">
@@ -61,28 +62,68 @@
             </div>
         </nav>
 
-        <aside id="sidebar">
+                <aside id="sidebar">
+            <!-- 1. HEADER & PROFILE -->
             <div class="sidebar-header">
-                <button class="sidebar-brand-btn">VEYRONIS</button>
-                <button class="sidebar-new-chat-pill" onclick="newChat()">+ New chat</button>
+                <div class="sidebar-brand">VEYRONIS</div>
+                <button class="sidebar-collapse-btn" onclick="toggleSidebar()" title="Collapse Sidebar">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+                </button>
             </div>
-            <div class="sidebar-profile" onclick="openModal('settings-panel')">
+
+            <div class="sidebar-profile" onclick="openSettingsPanel()">
                 <div class="sidebar-avatar" id="sidebar-avatar">V</div>
                 <div class="sidebar-user">
-                    <div class="sidebar-name" id="sidebar-name">User</div>
+                    <div class="sidebar-name" id="sidebar-name">Misho Bazadze</div>
                     <div class="sidebar-tier-label" id="sidebar-tier-label">FREE</div>
                 </div>
             </div>
+
+            <!-- 2. NEW CHAT BUTTON -->
+            <div class="sidebar-actions">
+                <button class="sidebar-new-chat" onclick="newChat()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+                    New Chat
+                </button>
+            </div>
+
+            <!-- 3. INLINE SEARCH -->
+            <div class="sidebar-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="text" id="sidebar-search-input" placeholder="Search chats..." oninput="filterSidebarChats()" autocomplete="off">
+            </div>
+
+            <!-- 4. SCROLLABLE CHAT LIST -->
             <div class="sidebar-scroll">
+                <div id="sidebar-no-results" class="sidebar-empty hidden">No chats found</div>
+                
                 <div class="sidebar-section">Today</div>
                 <div class="conv-list" id="conv-list-today"></div>
+                
                 <div class="sidebar-section">Yesterday</div>
                 <div class="conv-list" id="conv-list-yesterday"></div>
+                
+                <div class="sidebar-section">Previous 7 Days</div>
+                <div class="conv-list" id="conv-list-week"></div>
+
+<div class="sidebar-archived-toggle" onclick="toggleArchived()">
+                    <span>Archived</span>
+                    <span id="archived-chevron">▼</span>
+                </div>
+                <div id="archived-list" class="conv-list" style="display: none;"></div>
+
             </div>
+
+            <!-- 5. FOOTER (QUOTA & UPGRADE) -->
             <div class="sidebar-footer">
                 <div class="sidebar-quota-card">
-                    <div class="sidebar-quota-title">Account usage</div>
-                    <div class="sidebar-quota-note" id="sidebar-quota-note">0/20 messages left</div>
+                    <div class="sidebar-quota-row">
+                        <span class="sidebar-quota-title">Account usage</span>
+                        <span class="sidebar-quota-note" id="sidebar-quota-note">0/20</span>
+                    </div>
+                    <div class="sidebar-quota-bar">
+                        <div class="sidebar-quota-fill" id="sidebar-quota-fill" style="width: 0%;"></div>
+                    </div>
                 </div>
                 <button class="sidebar-upgrade-btn" onclick="openUpgradeModal()">Upgrade to PRO</button>
             </div>
@@ -96,10 +137,14 @@
                 </div>
                 <div class="top-center"><span class="brand-text">VEYRONIS</span></div>
                 <div class="top-right">
-                    <select class="provider-select">
-                        <option>DeepSeek</option>
-                        <option>Qwen</option>
-                    </select>
+
+<select class="provider-select" onchange="changeModel(this.value)">
+    <option value="deepseek">DeepSeek</option>
+    <option value="groq">Qwen</option>
+    <option value="gpt-4o">GPT-4o</option>
+    <option value="gemini">Gemini</option>
+</select>
+
                 </div>
             </header>
 
@@ -111,31 +156,303 @@
                 </div>
             </div>
 
-            <div class="composer" id="composer" data-state="default">
-                <div class="composer__inner">
-                    <div class="composer__row">
-                        <button class="composer__btn">+</button>
-                        <div class="composer__field">
-                            <textarea id="msg-input" rows="1" placeholder="Ask Veyronis anything..." autocomplete="off"></textarea>
+            <!-- INPUT COMPOSER -->
+            <!-- INPUT COMPOSER (Two-Row Card) -->
+            <div class="composer-wrapper">
+                <div class="composer" id="composer" data-state="default">
+                    
+                    <!-- Top Row: Attachments & Textarea -->
+                    <div class="composer-top">
+                        <!-- Attachment chips (hidden until file uploaded) -->
+                        <div id="composer-chips" class="composer-chips hidden"></div>
+                        
+                        <textarea id="msg-input" rows="1" placeholder="Ask Veyronis anything..." autocomplete="off"></textarea>
+                    </div>
+
+                    <!-- Bottom Row: Toolbar -->
+                    <div class="composer-bottom">
+                        
+                        <!-- Left: Tools & Model -->
+                        <div class="composer-tools">
+                            <button class="composer-btn" onclick="toggleAttach()" title="Attach file">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                            </button>
+                            
+                            <div class="model-pill" onclick="alert('Model switcher coming soon!')">
+                                <span class="model-dot"></span>
+                                <span id="composer-model-name">DeepSeek</span>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+                            </div>
                         </div>
-                        <button class="composer__btn" id="mic-btn">🎤</button>
-                        <button class="composer__btn" id="send-btn" onclick="sendMessage()">↑</button>
+
+                        <!-- Right: Voice & Send -->
+                        <div class="composer-actions">
+                            <button class="composer-btn" id="mic-btn" title="Voice input">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                            </button>
+                            
+                            <button class="composer-send" id="send-btn" onclick="sendMessage()" disabled>
+                                <svg id="send-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
-        </main>
 
-        <div id="settings-panel" class="modal-overlay hidden">
-            <div class="modal-backdrop" onclick="closeModal('settings-panel')"></div>
-            <div class="modal-card" style="max-width: 400px; padding: 24px;">
-                <h2>Settings</h2>
-                <p style="margin-top: 12px; color: #888;">Settings coming soon.</p>
-                <button class="modal-btn primary" style="margin-top: 24px; width: 100%;" onclick="closeModal('settings-panel')">Close</button>
+        <!-- SETTINGS PANEL -->
+        <div id="settings-panel" class="settings-panel hidden">
+            
+            <!-- HEADER -->
+            <div class="settings-header">
+                <div class="settings-header-left">
+                    <button class="settings-back-btn" onclick="closeSettingsPanel()">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+                    </button>
+                    <span class="settings-title">Settings</span>
+                </div>
+            </div>
+
+            <!-- MAIN SETTINGS NAVIGATION -->
+            <div class="settings-body">
+                
+                <!-- Profile Card -->
+                <div class="settings-profile-card">
+                    <div class="settings-avatar" id="settings-avatar">V</div>
+                    <div class="settings-profile-info">
+                        <div class="settings-name" id="settings-name">User</div>
+                        <div class="settings-email" id="settings-email">user@veyronis.ai</div>
+                    </div>
+                </div>
+
+                <!-- Navigation List -->
+                <div class="settings-group">
+                    <div class="settings-group-title">Account</div>
+                    <button class="settings-item" onclick="alert('Profile page coming soon')">
+                        <span class="settings-item-label">Profile & Details</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                    <button class="settings-item" onclick="alert('Personalization coming soon')">
+                        <span class="settings-item-label">Personalization (Onboarding)</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                </div>
+
+                <div class="settings-group">
+                    <div class="settings-group-title">App</div>
+                    <button class="settings-item" onclick="alert('Usage page coming soon')">
+                        <span class="settings-item-label">Usage & Limits</span>
+                        <span class="settings-item-value" id="settings-quota-value">0/20</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                    <button class="settings-item" onclick="alert('Chat Preferences coming soon')">
+                        <span class="settings-item-label">AI & Chat Preferences</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                    <button class="settings-item" onclick="alert('Appearance coming soon')">
+                        <span class="settings-item-label">Appearance (Theme)</span>
+                        <span class="settings-item-value">Dark</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                </div>
+
+                <div class="settings-group">
+                    <div class="settings-group-title">Support</div>
+                    <button class="settings-item" onclick="alert('About page coming soon')">
+                        <span class="settings-item-label">About Veyronis</span>
+                        <span class="settings-item-value">v1.0</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                </div>
+
+                <!-- Logout -->
+                <button class="settings-logout" onclick="handleLogout()">Log Out</button>
+
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- MODALS SYSTEM                                                -->
+        <!-- ============================================================ -->
+
+        <!-- CONFIRM MODAL (Delete, Logout) -->
+        <div id="modal-confirm" class="modal-overlay hidden">
+            <div class="modal-backdrop" onclick="closeModal('modal-confirm')"></div>
+            <div class="modal-card">
+                <div class="modal-header">
+                    <span class="modal-title" id="confirm-title">Confirm</span>
+                    <button class="modal-close" onclick="closeModal('modal-confirm')">✕</button>
+                </div>
+                <div class="modal-body">
+                    <p id="confirm-message" class="modal-text">Are you sure?</p>
+                </div>
+                <div class="modal-footer">
+                    <button class="modal-btn secondary" onclick="resolveConfirm(false)">Cancel</button>
+                    <button class="modal-btn danger" id="confirm-btn-action" onclick="resolveConfirm(true)">Confirm</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PROMPT MODAL (Rename) -->
+        <div id="modal-prompt" class="modal-overlay hidden">
+            <div class="modal-backdrop" onclick="closeModal('modal-prompt')"></div>
+            <div class="modal-card">
+                <div class="modal-header">
+                    <span class="modal-title" id="prompt-title">Enter Value</span>
+                    <button class="modal-close" onclick="closeModal('modal-prompt')">✕</button>
+                </div>
+                <div class="modal-body">
+                    <p id="prompt-message" class="modal-text">Please enter a value:</p>
+                    <input type="text" id="prompt-input" class="modal-input" placeholder="Type here..." autocomplete="off">
+                </div>
+                <div class="modal-footer">
+                    <button class="modal-btn secondary" onclick="resolvePrompt(null)">Cancel</button>
+                    <button class="modal-btn primary" onclick="resolvePrompt(document.getElementById('prompt-input').value.trim())">Save</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SEARCH MODAL -->
+        <div id="modal-search" class="modal-overlay hidden">
+            <div class="modal-backdrop" onclick="closeModal('modal-search')"></div>
+            <div class="modal-card" style="max-width: 600px; height: 80vh;">
+                <div class="modal-header">
+                    <span class="modal-title">Search Conversations</span>
+                    <button class="modal-close" onclick="closeModal('modal-search')">✕</button>
+                </div>
+                <div class="modal-body" style="display:flex; flex-direction:column;">
+                    <div class="search-input-wrap">
+                        <input type="text" id="search-input" class="modal-input" placeholder="Search messages..." autocomplete="off">
+                        <button class="modal-btn primary" onclick="performSearch()">Search</button>
+                    </div>
+                    <div id="search-results" class="search-results" style="flex:1; overflow-y:auto; margin-top:16px;">
+                        <p class="modal-empty">Enter a keyword to search</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- EXPORT MODAL -->
+        <div id="modal-export" class="modal-overlay hidden">
+            <div class="modal-backdrop" onclick="closeModal('modal-export')"></div>
+            <div class="modal-card">
+                <div class="modal-header">
+                    <span class="modal-title">Share Chat</span>
+                    <button class="modal-close" onclick="closeModal('modal-export')">✕</button>
+                </div>
+                <div class="modal-body">
+                    <p class="modal-text" style="margin-bottom: 16px;">Export this conversation as:</p>
+                    <button class="export-option" onclick="exportWithFormat('json')">
+                        <span class="export-icon">📄</span>
+                        <div>
+                            <div class="export-label">JSON</div>
+                            <div class="export-desc">Full conversation with metadata</div>
+                        </div>
+                    </button>
+                    <button class="export-option" onclick="exportWithFormat('txt')">
+                        <span class="export-icon">📝</span>
+                        <div>
+                            <div class="export-label">TXT</div>
+                            <div class="export-desc">Plain text conversation</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ATTACHMENTS MODAL -->
+        <div id="modal-attachments" class="modal-overlay hidden">
+            <div class="modal-backdrop" onclick="closeModal('modal-attachments')"></div>
+            <div class="modal-card">
+                <div class="modal-header">
+                    <span class="modal-title">Attached Files</span>
+                    <button class="modal-close" onclick="closeModal('modal-attachments')">✕</button>
+                </div>
+                <div class="modal-body">
+                    <div id="attachments-list" class="attachments-list">
+                        <p class="modal-empty">Loading...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- REPORT MODAL -->
+        <div id="modal-report" class="modal-overlay hidden">
+            <div class="modal-backdrop" onclick="closeModal('modal-report')"></div>
+            <div class="modal-card">
+                <div class="modal-header">
+                    <span class="modal-title">Report AI Response</span>
+                    <button class="modal-close" onclick="closeModal('modal-report')">✕</button>
+                </div>
+                <div class="modal-body">
+                    <p class="modal-text">Why are you reporting this response?</p>
+                    <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 16px;">
+                        <label class="report-reason"><input type="radio" name="report-reason" value="harmful"> Harmful or dangerous</label>
+                        <label class="report-reason"><input type="radio" name="report-reason" value="offensive"> Offensive or hateful</label>
+                        <label class="report-reason"><input type="radio" name="report-reason" value="inaccurate"> Completely inaccurate</label>
+                        <label class="report-reason"><input type="radio" name="report-reason" value="spam"> Spam or misleading</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="modal-btn secondary" onclick="closeModal('modal-report')">Cancel</button>
+                    <button class="modal-btn danger" onclick="submitReport()">Submit Report</button>
+                </div>
+            </div>
+        </div>
+ 
+    <!-- CHAT ACTION MENU (The ... popover) -->
+    <div id="chat-action-menu" class="chat-action-menu hidden">
+        <button class="chat-action-item" onclick="chatActionRename(event)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            <span>Rename</span>
+        </button>
+        <button class="chat-action-item" onclick="chatActionArchive(event)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+            <span>Archive</span>
+        </button>
+        <div class="chat-action-divider"></div>
+        <button class="chat-action-item chat-action-item-danger" onclick="chatActionDelete(event)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <span>Delete</span>
+        </button>
+    </div>
+
+    <!-- CONFIRM MODAL -->
+    <div id="modal-confirm" class="modal-overlay hidden">
+        <div class="modal-backdrop" onclick="closeModal('modal-confirm')"></div>
+        <div class="modal-card">
+            <div class="modal-header">
+                <span class="modal-title" id="confirm-title">Confirm</span>
+                <button class="modal-close" onclick="closeModal('modal-confirm')">✕</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirm-message" class="modal-text">Are you sure?</p>
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn secondary" onclick="resolveConfirm(false)">Cancel</button>
+                <button class="modal-btn danger" onclick="resolveConfirm(true)">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROMPT MODAL -->
+    <div id="modal-prompt" class="modal-overlay hidden">
+        <div class="modal-backdrop" onclick="closeModal('modal-prompt')"></div>
+        <div class="modal-card">
+            <div class="modal-header">
+                <span class="modal-title" id="prompt-title">Enter Value</span>
+                <button class="modal-close" onclick="closeModal('modal-prompt')">✕</button>
+            </div>
+            <div class="modal-body">
+                <p id="prompt-message" class="modal-text">Please enter a value:</p>
+                <input type="text" id="prompt-input" class="modal-input" placeholder="Type here...">
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn secondary" onclick="resolvePrompt(null)">Cancel</button>
+                <button class="modal-btn primary" onclick="resolvePrompt(document.getElementById('prompt-input').value.trim())">Save</button>
             </div>
         </div>
     </div>
 
     <script src="/static/app.js?v=7.0"></script>
-    <script src="/static/components/composer.js?v=1.0"></script>
 </body>
 </html>
