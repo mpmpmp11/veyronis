@@ -88,8 +88,7 @@ if _SENTRY_DSN:
             FastApiIntegration(),
         ],
         environment=os.getenv("RENDER", "dev") or "dev",
-        send_default_pii=False,          
-    )         # don't send user emails/IPs
+    )
     print("[VEYRONIS] Sentry error monitoring enabled")
 else:
     print("[VEYRONIS] Sentry not configured (SENTRY_DSN missing)")
