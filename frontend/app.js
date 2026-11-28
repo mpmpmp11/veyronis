@@ -272,18 +272,29 @@ function handleError(error, context = '') {
 
 // ─── UPDATE USAGE ───
 function updateUsageDisplay() {
-    const disclaimer = document.getElementById('input-disclaimer');
-    if (!disclaimer) return;
+    const sidebarQuota = document.getElementById('sidebar-quota-note');
+    const disclaimer = document.getElementById('input-disclaimer'); 
+    
     if (state.user?.is_pro) {
-        disclaimer.innerHTML = 'PRO MODE <span style="color:#fbbf24">★</span> · Unlimited messages';
+        if (sidebarQuota) sidebarQuota.textContent = 'PRO MODE ★ Unlimited';
+        if (disclaimer) disclaimer.innerHTML = 'PRO MODE ★';
         return;
     }
+    
     const remaining = state.user?.remaining;
+    
     if (remaining === undefined || remaining === null) {
-        disclaimer.textContent = `Free tier · VEYRONIS can make mistakes`;
+        if (sidebarQuota) sidebarQuota.textContent = 'Checking limits...';
+        if (disclaimer) disclaimer.textContent = 'Free tier';
     } else {
-        const used = Math.max(0, 20 - remaining);
-        disclaimer.textContent = `Free: ${used}/20 today · VEYRONIS can make mistakes`;
+        // Update the Sidebar Card
+        if (sidebarQuota) sidebarQuota.textContent = `${remaining} / 20 messages left`;
+        
+        // Update the Composer (if you add it back later)
+        if (disclaimer) {
+            const used = Math.max(0, 20 - remaining);
+            disclaimer.textContent = `Free: ${used}/20 today · VEYRONIS can make mistakes`;
+        }
     }
 }
 
@@ -774,14 +785,13 @@ function loadConversations() {
     if (!state.apiUrl || !state.userId) return;
     const headers = {};
     if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
+    
     fetch(`${state.apiUrl}/conversations?user_id=${encodeURIComponent(state.userId)}`, { headers })
         .then(r => { if (!r.ok) throw new Error('Failed to load conversations'); return r.json(); })
         .then(data => {
             const allConvs = data.conversations || [];
-            const maxLimit = 10; // How many to show initially
+            const maxLimit = 10; 
             const hasMore = allConvs.length > maxLimit;
-            
-            // Slice the array if we aren't showing all
             const convs = (hasMore && !state.showAllChats) ? allConvs.slice(0, maxLimit) : allConvs;
 
             const today = [], yesterday = [], week = [];
@@ -796,32 +806,15 @@ function loadConversations() {
                 else if (diffDays < 8) week.push(html);
             });
             
-            document.getElementById('conv-list-today').innerHTML = today.join('') || '<div class="conv-empty">No chats today</div>';
-            document.getElementById('conv-list-yesterday').innerHTML = yesterday.join('') || '';
-            document.getElementById('conv-list-week').innerHTML = week.join('') || '';
-
-            // ─── INJECT THE SHOW MORE LINK ───
-            const existingLink = document.getElementById('show-more-link');
-            if (existingLink) existingLink.remove();
-
-            if (hasMore) {
-                const link = document.createElement('button');
-                link.id = 'show-more-link';
-                link.className = 'sidebar-show-more';
-                link.textContent = state.showAllChats ? 'Show less' : `Show all (${allConvs.length})`;
-                link.onclick = () => {
-                    state.showAllChats = !state.showAllChats;
-                    loadConversations(); // Re-render
-                };
-                
-                // Insert it right before the Archived toggle
-                const archivedToggle = document.querySelector('.sidebar-archived-toggle');
-                if (archivedToggle) {
-                    archivedToggle.parentNode.insertBefore(link, archivedToggle);
-                } else {
-                    document.querySelector('.sidebar-scroll').appendChild(link);
-                }
-            }
+            // SAFE UPDATES: Check if element exists before setting innerHTML
+            const elToday = document.getElementById('conv-list-today');
+            if (elToday) elToday.innerHTML = today.join('') || '<div class="conv-empty">No chats today</div>';
+            
+            const elYest = document.getElementById('conv-list-yesterday');
+            if (elYest) elYest.innerHTML = yesterday.join('') || '';
+            
+            const elWeek = document.getElementById('conv-list-week');
+            if (elWeek) elWeek.innerHTML = week.join('') || '';
 
             if (!state.conversationId && !state.isNewChat) {
                 state.isNewChat = true;
@@ -831,7 +824,8 @@ function loadConversations() {
         })
         .catch(err => {
             console.error('[Sidebar] Error loading conversations:', err);
-            document.getElementById('conv-list-today').innerHTML = '<div class="conv-error">⚠️ Could not load chats</div>';
+            const elToday = document.getElementById('conv-list-today');
+            if (elToday) elToday.innerHTML = '<div class="conv-error">⚠️ Could not load chats</div>';
         });
 }
 

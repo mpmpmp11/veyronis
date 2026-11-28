@@ -1,0 +1,11 @@
+:root {
+    --bg: #0d0d0d;
+    --bg-surface: #141414;
+    --bg-hover: #1a1a1a;
+    --border: #242424;
+    --text: #ffffff;
+    --text-muted: #888888;
+    --rail-width: 60px;
+    --sidebar-width: 260px;
+    --max-chat-width: 760px;
+}

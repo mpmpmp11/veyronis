@@ -1,0 +1,2 @@
+.top-bar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid var(--border); }
+.provider-select { background: var(--bg-hover); color: white; border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; font-size: 13px; outline: none; }

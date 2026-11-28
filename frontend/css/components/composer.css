@@ -1,0 +1,7 @@
+.composer { padding: 0 20px 20px 20px; background: var(--bg); width: 100%; max-width: var(--max-chat-width); margin: 0 auto; }
+.composer__inner { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px; }
+.composer__row { display: flex; align-items: center; gap: 8px; }
+.composer__field { flex: 1; }
+#msg-input { width: 100%; background: transparent; border: none; color: white; font-size: 15px; outline: none; padding: 8px; resize: none; font-family: inherit; }
+.composer__btn { background: transparent; border: none; color: #888; cursor: pointer; padding: 8px; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+#send-btn { background: white; color: black; border-radius: 50%; width: 32px; height: 32px; padding: 0; }

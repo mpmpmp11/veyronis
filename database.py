@@ -324,7 +324,7 @@ def init_db():
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
-
+            
             # Rooms (Classrooms) Tables
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS rooms (
